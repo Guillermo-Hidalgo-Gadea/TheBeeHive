@@ -1,0 +1,1 @@
+psexec \\cardon.ikn.psy.rub.de -c C:\Users\hidalggc\GitLab\the-beehive\commands\cardon.ikn.psy.rub.de_BINtoAVI_job.bat

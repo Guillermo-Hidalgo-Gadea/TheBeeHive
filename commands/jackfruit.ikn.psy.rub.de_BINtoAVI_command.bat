@@ -1,0 +1,1 @@
+psexec \\jackfruit.ikn.psy.rub.de -c C:\Users\hidalggc\GitLab\the-beehive\commands\jackfruit.ikn.psy.rub.de_BINtoAVI_job.bat

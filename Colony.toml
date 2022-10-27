@@ -1,0 +1,46 @@
+# client network address
+BeeQueen =      "\\\\breadnut.ikn.psy.rub.de"
+WorkerBees = [  "\\\\achira.ikn.psy.rub.de", 
+                "\\\\calamondin.ikn.psy.rub.de", 
+                "\\\\jackfruit.ikn.psy.rub.de", 
+                "\\\\dragonfruit.ikn.psy.rub.de"]
+
+# duties
+["\achira.ikn.psy.rub.de"]
+name = "achira"
+duty = "BINtoAVI"
+app = "D:/BINtoAVI.exe"
+disk = "D"
+
+["\calamondin.ikn.psy.rub.de"]
+name = "calamondin"
+duty = "BINtoAVI"
+app = "D:/BINtoAVI.exe"
+disk = "D"
+
+["\cardon.ikn.psy.rub.de"]
+name = "cardon"
+duty = "BINtoAVI"
+app = "D:/BINtoAVI.exe"
+disk = "D"
+
+["\jackfruit.ikn.psy.rub.de"]
+name = "jackfruit"
+duty = "BINtoAVI"
+app = "D:/BINtoAVI.exe"
+disk = "D"
+
+[Test]
+name = "jackfruit"
+duty = ["BINtoAVI", "Robocopy", "ffmpeg"]
+[Test.BINtoAVI]
+app = "D:/BINtoAVI.exe"
+disk = "D"
+[Test.Robocopy]
+app = "robocopy"
+disk = "D"
+[Test.ffmpeg]
+app = "ffmpeg.exe"
+disk = "D"
+
+# pipeline TODO
