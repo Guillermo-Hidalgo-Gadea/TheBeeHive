@@ -4,7 +4,7 @@
 #                           (C) 2022 GuillermoHidalgoGadea.com
 ##########################################################################################
 
-import os, toml
+import os, toml, time, smtplib, ssl
 
 # TODO consider outsourcinf helper functions to multiple modules
 
@@ -41,6 +41,24 @@ BeeQueen {beequeen} finished remote commanding following WorkerBees:
 
 ''')
     return 
+
+def send_email_notification(config, message):
+
+    # read email configurations
+    settings = toml.load(config)
+    server = settings['server']
+    login = settings['login']
+    password = settings['password']
+    receiver = 'guillermo.hidalgogadea@rub.de'
+    port = 465 
+    
+    # Create a secure SSL context
+    context = ssl.create_default_context()
+    with smtplib.SMTP_SSL(server, port, context=context) as server:
+        server.login(login, password)
+        server.sendmail(login, receiver, message)
+    
+    return
 
 def read_colony(configfile):
     colony = toml.load(configfile)
@@ -178,7 +196,7 @@ if __name__ == '__main__':
 
     # start The BeeHive
     intro(beequeen, workerbees)
-
+    command_list = []
     for workerbee in workerbees:
 
         # TODO define app for job (only BINtoAVI for now)
@@ -204,4 +222,30 @@ if __name__ == '__main__':
         os.startfile(command)
         print(f'Command executed: {command}')
 
+        # report progress
+        command_list.append(f'- {duty} on {name}')
+
     end(beequeen, workerbees)
+
+    # send email notification
+    config = 'email.toml'
+    timestamp = time.strftime("%H:%m:%S", time.localtime())
+    command_text = ("\n").join(command_list)
+    message = f'''\
+Subject: Bzzz - Update from The BeeHive 
+
+###########################################
+            Bzzz - Welcome to The BeeHive!
+            Check it on GitLab, it's open source
+###########################################
+
+Timestamp: {timestamp}
+The BeeQueen just triggered the following commands: 
+{command_text}
+
+###########################################
+            Bzzz - Thanks for using The BeeHive
+            (c) 2022 GuillermoHidalgoGadea.com
+###########################################
+'''
+    send_email_notification(config, message)
