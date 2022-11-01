@@ -6,7 +6,7 @@
 
 import os, toml, time, smtplib, ssl
 
-# TODO consider outsourcinf helper functions to multiple modules
+# TODO consider outsourcing helper functions to multiple modules
 
 # helper functions
 def intro(beequeen, workerbees):
@@ -33,7 +33,7 @@ BeeQueen {beequeen} finished remote commanding following WorkerBees:
     for workerbee in workerbees:
         print(workerbee)
 
-        print('''
+    print('''
 ##########################################################################################
                             Bzzz - Thanks for using The BeeHive
                             (c) 2022 GuillermoHidalgoGadea.com
@@ -165,15 +165,28 @@ def create_BINtoAVI_Instructions(dir, framerate):
 def create_BINtoAVI_Job(app, duty, workerbee, instructions):
     '''
     create and save job instructions to send to workerbee
+    overwrite statuslog after job is finished
     '''
-    
     job = os.path.join(wd, (workerbee+'_'+duty+'_job.bat').replace(os.sep, ''))
+    logfile = os.path.join(os.path.dirname(instructions), 'statuslog.txt')
     myBat = open(job,'w+')
     myBat.write(f'''@echo off
+    :: report workerbee on task with status = 2
+    echo 2 > {map_to_localpath(logfile)}
     {app} < {map_to_localpath(instructions)}
+    :: report workerbee ready for cleanup with status = 3
+    echo 3 > {map_to_localpath(logfile)}
     ''')
     myBat.close()
 
+    return job
+
+def BINtoAVI(remote_dir, app, duty, workerbee, framerate = 50):
+    # create BINtoAVI instructions
+    instructions = create_BINtoAVI_Instructions(remote_dir, framerate)
+
+    # create BINtoAVI job
+    job = create_BINtoAVI_Job(app, duty, workerbee, instructions)
     return job
 
 def create_BeeQueen_command(wd, workerbee, duty, job):
@@ -184,6 +197,43 @@ def create_BeeQueen_command(wd, workerbee, duty, job):
 
     return command
 
+def check_client_status(client, colony, dir):
+    # check status on colony
+    status = colony[os.path.normpath(client)]['status']
+    # check status on local logfile
+    statuslog = open(os.path.join(dir, 'statuslog.txt'), 'r')
+    for line in statuslog.readlines():
+        for i in line:
+            if i.isdigit() == True:
+                status_log = i
+    # update status on colony
+    if status == status_log:
+        pass
+    else:
+        status = status_log
+        # TODO write to colony
+    
+    return int(status)
+
+def Robocopy(destination, workerbee, duty, colony):
+    '''
+    This function creates a robocopy job to send to the workerbee
+    '''
+    source = colony[os.path.normpath(workerbee)]['disk'] + r':'
+    logfile = os.path.join(source, 'statuslog.txt')
+    job = os.path.join(wd, (workerbee+'_'+duty+'_job.bat').replace(os.sep, ''))
+    myBat = open(job,'w+')
+    myBat.write(f'''@ echo off
+:: set source and destination variables
+set SOURCE={source}
+set DESTINATION={destination}
+:: start robocopy transfer
+robocopy %SOURCE% %DESTINATION% /MOVE /E /MT:100 /TEE /ETA /V /A-:SH /XD "D:\$RECYCLE.BIN" /XF "*.tmp"
+:: report workerbee empty with status = 4
+echo 4 > {logfile}
+''')
+    myBat.close()
+    return job
 
 ### ENTRY POINT ###
 if __name__ == '__main__':
@@ -198,32 +248,59 @@ if __name__ == '__main__':
     intro(beequeen, workerbees)
     command_list = []
     for workerbee in workerbees:
+        try:
+            name = colony[os.path.normpath(workerbee)]['name']
+            # TODO define app for job (only BINtoAVI for now)
+            duties = colony[os.path.normpath(workerbee)]['duty']
+            app = colony[os.path.normpath(workerbee)]['app']
+            disk = colony[os.path.normpath(workerbee)]['disk'] + '$' # add dollar sign for remote paths
+            remote_dir = workerbee + r"\\" + disk # TODO why are network paths so complicated?
 
-        # TODO define app for job (only BINtoAVI for now)
-        duty = colony[os.path.normpath(workerbee)]['duty']
-        name = colony[os.path.normpath(workerbee)]['name']
-        app = colony[os.path.normpath(workerbee)]['app']
-        disk = colony[os.path.normpath(workerbee)]['disk'] + '$' # add dollar sign for remote paths
-        remote_dir = workerbee + r"\\" + disk # TODO why are network paths so complicated?
+            # TODO loop over duties
+            for duty in duties:
+                print('\nBzzz...') 
+                print(f'Running Duty: {duty} on WorkerBee: {name}')
 
-        print('\nBzzz...') 
-        print(f'Running Duty: {duty} on WorkerBee: {name}')
+                if duty == 'BINtoAVI':
+                    # check status
+                    status = check_client_status(workerbee, colony, remote_dir)
+                    if status == 1: # ready for BINtoAVI
+                        # run BINtoAVI
+                        job = BINtoAVI(remote_dir, app, duty, workerbee, framerate = 50)
+                        # TODO cleanup
+                    else:
+                        print(f'Workerbee is not ready for BINtoAVI...status:{status}')
+                        job = None
 
-        # create BINtoAVI instructions
-        instructions = create_BINtoAVI_Instructions(remote_dir, framerate = 50)
+                elif duty == 'Robocopy':
+                    # TODO how to run robocopy 
+                    # check status
+                    status = check_client_status(workerbee, colony, remote_dir)
+                    if status == 3: # ready for Robocopy
+                        # run Robocopy
+                        destination = r'\\yangmei.ikn.psy.rub.de\E\ForagingPlatformsArena_local\DataDump'
+                        job = Robocopy(destination, workerbee, duty, colony)
+                    else:
+                        print(f'Workerbee is not ready for Robocopy...status:{status}')
+                        job = None
+                else:
+                    job = None
 
-        # create BINtoAVI job
-        job = create_BINtoAVI_Job(app, duty, workerbee, instructions)
+                # create BeeQueen command
+                command = create_BeeQueen_command(wd, workerbee, duty, job)
 
-        # create BeeQueen command
-        command = create_BeeQueen_command(wd, workerbee, duty, job)
+                if job is not None:
+                    # run command
+                    os.startfile(command)
+                    print(f'Command executed: {command}')
 
-        # run command
-        os.startfile(command)
-        print(f'Command executed: {command}')
-
-        # report progress
-        command_list.append(f'- {duty} on {name}')
+                    # report progress
+                    command_list.append(f'- {duty} on {name}')
+                else:
+                    command_list.append(f'- {name} was not ready for {duty}')
+        except:
+            # report progress
+            command_list.append(f'- Error on {workerbee}, call the BeeKeeper.')
 
     end(beequeen, workerbees)
 
@@ -236,7 +313,7 @@ Subject: Bzzz - Update from The BeeHive
 
 ###########################################
             Bzzz - Welcome to The BeeHive!
-            Check it on GitLab, it's open source
+            Check it on GitLab, it's open source.
 ###########################################
 
 Timestamp: {timestamp}
