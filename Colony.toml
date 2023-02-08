@@ -1,34 +1,47 @@
 # client network address
 BeeQueen =      "\\\\breadnut.ikn.psy.rub.de"
 WorkerBees = [  "\\\\achira.ikn.psy.rub.de", 
-                "\\\\calamondin.ikn.psy.rub.de"]
+                "\\\\calamondin.ikn.psy.rub.de", 
+                "\\\\yangmei.ikn.psy.rub.de", 
+                "\\\\mango.ikn.psy.rub.de"]
 
-# duties
+Duties = ["BINtoAVI", "Robocopy", "Compression"]
+
+# status mapping
+
+# duty assignements
 ["\achira.ikn.psy.rub.de"]
 name = "achira"
 status = 0
 duty = ["BINtoAVI", "Robocopy"]
 app = "D:/BINtoAVI.exe"
+framerate = 50
 disk = "D"
+source = '''\\achira.ikn.psy.rub.de\D'''
+destination ='''\\yangmei.ikn.psy.rub.de\E\ForagingPlatformsArena_local\DataDump'''
 
 ["\calamondin.ikn.psy.rub.de"]
 name = "calamondin"
 status = 0
-duty = ["BINtoAVI"]
+duty = ["BINtoAVI", "Robocopy"]
 app = "D:/BINtoAVI.exe"
+framerate = 50
 disk = "D"
+source = '''\\calamondin.ikn.psy.rub.de\D'''
+destination ='''\\yangmei.ikn.psy.rub.de\E\ForagingPlatformsArena_local\DataDump'''
 
-[Test]
-name = "jackfruit"
-duty = ["BINtoAVI", "Robocopy", "ffmpeg"]
-[Test.BINtoAVI]
-app = "D:/BINtoAVI.exe"
-disk = "D"
-[Test.Robocopy]
-app = "robocopy"
-disk = "D"
-[Test.ffmpeg]
-app = "ffmpeg.exe"
-disk = "D"
+["\yangmei.ikn.psy.rub.de"]
+name = "yangmei"
+status = 0
+duty = [""]
+app = ""
+disk = "E"
 
-# pipeline TODO
+
+
+["\mango.ikn.psy.rub.de"]
+name = "mango"
+status = 0
+duty = [""]
+app = ""
+disk = ""

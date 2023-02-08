@@ -1,1 +1,1 @@
-psexec \\calamondin.ikn.psy.rub.de -c None
+psexec \\calamondin.ikn.psy.rub.de -c C:\Users\hidalggc\GitLab\the-beehive\commands\calamondin.ikn.psy.rub.de_BINtoAVI_job.bat

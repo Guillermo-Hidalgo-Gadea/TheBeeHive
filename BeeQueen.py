@@ -4,9 +4,10 @@
 #                           (C) 2022 GuillermoHidalgoGadea.com
 ##########################################################################################
 
-import os, toml, time, smtplib, ssl
+import os, toml, time, smtplib, ssl, numpy
+from natsort import natsorted, ns
 
-# TODO consider outsourcing helper functions to multiple modules
+# TODO consider outsourcing helper functions to multiple modules, see comp.py
 
 # helper functions
 def intro(beequeen, workerbees):
@@ -198,6 +199,15 @@ def create_BeeQueen_command(wd, workerbee, duty, job):
     return command
 
 def check_client_status(client, colony, dir):
+    '''
+    TODO Status logging required to avoid conflicting parallel jobs
+    1: 
+    2: 
+    3: ready for robocopy
+    4: ready for video compression
+    5: ready to import into project
+    ...
+    '''
     # check status on colony
     status = colony[os.path.normpath(client)]['status']
     # check status on local logfile
@@ -219,6 +229,8 @@ def Robocopy(destination, workerbee, duty, colony):
     '''
     This function creates a robocopy job to send to the workerbee
     '''
+    # TODO error here trying to move all from disk, which contains System Volume Information
+    # use instead '/MOVE /S /E /R:3 /W:2 /MT:100 /TEE /ETA /V /A-:SH /XD "*\$RECYCLE.BIN" /XD "*\System Volume Information" /XF "metadata*" /XF "*.exe" /XF "*.bat" /XF "*.tmp" /unilog+:%DESTINATION%\RobocopyTransferCalamondin.log'
     source = colony[os.path.normpath(workerbee)]['disk'] + r':'
     logfile = os.path.join(source, 'statuslog.txt')
     job = os.path.join(wd, (workerbee+'_'+duty+'_job.bat').replace(os.sep, ''))
@@ -235,9 +247,22 @@ echo 4 > {logfile}
     myBat.close()
     return job
 
+def SortVideos():
+    # TODO sort videos by behavior, calibration, reference etc
+    return
+
+def VideoCompression(destination, workerbee, duty, colony):
+    # TODO send python script to workerbee and run locally
+    return
+
+def CleanUncompressed():
+    # check compression worked
+    # remove uncompressed files
+    return
+
 ### ENTRY POINT ###
 if __name__ == '__main__':
-    colony = read_colony('Colony.toml')
+    colony = read_colony('colony.toml')
     beequeen = os.path.normpath(colony['BeeQueen'])
     workerbees = colony['WorkerBees']
     wd = os.path.join(os.getcwd(), 'commands')
@@ -278,10 +303,23 @@ if __name__ == '__main__':
                     status = check_client_status(workerbee, colony, remote_dir)
                     if status == 3: # ready for Robocopy
                         # run Robocopy
+                        # todo get destination from colony
                         destination = r'\\yangmei.ikn.psy.rub.de\E\ForagingPlatformsArena_local\DataDump'
+                        destination = r'\\Yangmei.ikn.psy.rub.de\E\ForagingPlatformsArena_local\DataDump'
                         job = Robocopy(destination, workerbee, duty, colony)
                     else:
                         print(f'Workerbee is not ready for Robocopy...status:{status}')
+                        job = None
+
+                elif duty == 'Compression':
+                    if status == 4: # ready for video compression
+                        # sort videos by calibration etc
+                        # run video compression
+                        job = VideoCompression(destination, workerbee, duty, colony)
+                        # cleanup
+                        
+                    else:
+                        print(f'Workerbee is not ready for Vdieo Compression...status:{status}')
                         job = None
                 else:
                     job = None
