@@ -3,41 +3,50 @@ BeeQueen =      "\\\\breadnut.ikn.psy.rub.de"
 WorkerBees = [  "\\\\achira.ikn.psy.rub.de", 
                 "\\\\calamondin.ikn.psy.rub.de", 
                 "\\\\yangmei.ikn.psy.rub.de", 
-                "\\\\mango.ikn.psy.rub.de"]
-
-Duties = ["BINtoAVI", "Robocopy", "Compression"]
+                #"\\\\mango.ikn.psy.rub.de",
+                ]
 
 # status mapping
+[Duties]
+0 = "None" # Idle
+9 = "None" # Busy
+1 = "BINtoAVI(wd, workerbee, colony)"
+2 = "Robocopy(wd, workerbee, colony)"
+3 = "VideoCompression(wd, workerbee, colony)"
+4 = "None" #"CleanSnippets(wd, workerbee, colony)"
 
 # duty assignements
 ["\achira.ikn.psy.rub.de"]
 name = "achira"
-status = 0
-duty = ["BINtoAVI", "Robocopy"]
+status = 0 
 app = "D:/BINtoAVI.exe"
 framerate = 50
+cleanup = true
 disk = "D"
-source = '''\\achira.ikn.psy.rub.de\D'''
+source = 'D:'
 destination ='''\\yangmei.ikn.psy.rub.de\E\ForagingPlatformsArena_local\DataDump'''
 
 ["\calamondin.ikn.psy.rub.de"]
 name = "calamondin"
 status = 0
-duty = ["BINtoAVI", "Robocopy"]
 app = "D:/BINtoAVI.exe"
 framerate = 50
+cleanup = true
 disk = "D"
-source = '''\\calamondin.ikn.psy.rub.de\D'''
+source = 'D:'
 destination ='''\\yangmei.ikn.psy.rub.de\E\ForagingPlatformsArena_local\DataDump'''
 
 ["\yangmei.ikn.psy.rub.de"]
 name = "yangmei"
 status = 0
-duty = [""]
-app = ""
+app = "E:/videobatchcompressor.exe"
 disk = "E"
-
-
+sourcedir = "E:/ForagingPlatformsArena_local/DataDump"
+outputdir = "E:/ForagingPlatformsArena_local/Behavior"
+projectname = "ForagingPlatforms"
+extension = ".avi"
+crf = 12
+cam_assignement = { '20323040' = 'camA', '20323042' = 'camB', '20323043' = 'camC', '20323044' = 'camD', '20323049' = 'camE', '20323052' = 'camF'}
 
 ["\mango.ikn.psy.rub.de"]
 name = "mango"

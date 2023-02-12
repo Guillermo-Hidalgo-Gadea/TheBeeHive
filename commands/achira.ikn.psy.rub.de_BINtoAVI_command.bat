@@ -1,1 +1,0 @@
-psexec \\achira.ikn.psy.rub.de -c C:\Users\hidalggc\GitLab\the-beehive\commands\achira.ikn.psy.rub.de_BINtoAVI_job.bat

@@ -20,12 +20,14 @@ A BeeQueens command may look like this: `psexec \\WorkerBee -c Job.bat`
 Which triggers a Job that may look like this: `BINtoAVI.exe < instructions.txt`  
 Which calls instructions such as: list of files to compress, convert etc.
 
-#### Software
+#### Software required
 
 - robocopy
 - [PsExec](https://www.itprotoday.com/windows-server/psexec-explainer-mark-russinovich)
-- syncFLIR
+- syncFLIR (BINtoAVI)
 - ffmpeg
+- custom robocopy scripts
+- VideoBatchCompression
 
 #### Pipeline Configuration
 

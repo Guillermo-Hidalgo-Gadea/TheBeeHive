@@ -1,1 +1,0 @@
-psexec \\yangmei.ikn.psy.rub.de -c None

@@ -7,12 +7,47 @@
 import os, toml, ssl, smtplib
 
 ### HELPER FUNCTIONS
+def clean(wd):
+    old = os.listdir(wd)
+    for e in old:
+        os.remove(os.path.join(wd, e))
+    return
+
+def read_colony(configfile):
+    colony = toml.load(configfile)
+    return colony
+
+def check_client_status(workerbee, colony):
+    '''
+    Status logging required to avoid conflicting parallel jobs
+    0: IDLE, 1:BINtoAVI, 2:cleanTMP, 3:Robocopy, 4:Compression, 5:CleanSnippets 
+    TODO fix redundant status logging in colony and in client disk 
+    '''
+    # read colony parameters
+    disk = colony[os.path.normpath(workerbee)]['disk'] + '$'
+    dir = workerbee + r"\\" + disk
+    status = colony[os.path.normpath(workerbee)]['status']
+    # check status on local logfile
+    statuslog = open(os.path.join(dir, 'statuslog.txt'), 'r')
+    for line in statuslog.readlines():
+        for i in line:
+            if i.isdigit() == True:
+                status_log = i
+    # update status on colony
+    if status == status_log:
+        pass
+    else:
+        status = status_log
+        # TODO write to colony
+    
+    return str(status)
+
 def intro(beequeen, workerbees):
     
     print(f'''
 ##########################################################################################
                             Bzzz - Welcome to The BeeHive
-                            (c) 2022 GuillermoHidalgoGadea.com
+                            (c) 2023 GuillermoHidalgoGadea.com
 ##########################################################################################
 
 BeeQueen {beequeen} will be running some remote commands on following WorkerBees:
@@ -21,7 +56,6 @@ BeeQueen {beequeen} will be running some remote commands on following WorkerBees
         print(workerbee)
 
     return
-
 
 def end(beequeen, workerbees):
 
@@ -35,13 +69,13 @@ BeeQueen {beequeen} finished remote commanding following WorkerBees:
     print('''
 ##########################################################################################
                             Bzzz - Thanks for using The BeeHive
-                            (c) 2022 GuillermoHidalgoGadea.com
+                            (c) 2023 GuillermoHidalgoGadea.com
 ##########################################################################################
 
 ''')
     return 
 
-def send_email_notification(config, message):
+def send_email_notification(config, command_list, timestamp):
 
     # read email configurations
     settings = toml.load(config)
@@ -50,6 +84,26 @@ def send_email_notification(config, message):
     password = settings['password']
     receiver = 'guillermo.hidalgogadea@rub.de'
     port = 465 
+
+    # create email
+    commands = ('\n').join(command_list)
+    message = f'''\
+Subject: Bzzz - Update from The BeeHive 
+
+###########################################
+            Bzzz - Welcome to The BeeHive!
+            Check it on GitLab, it's open source.
+###########################################
+
+Timestamp: {timestamp}
+The BeeQueen just triggered the following commands: 
+{commands}
+
+###########################################
+            Bzzz - Thanks for using The BeeHive
+            (c) 2023 GuillermoHidalgoGadea.com
+###########################################
+'''
     
     # Create a secure SSL context
     context = ssl.create_default_context()
@@ -58,10 +112,6 @@ def send_email_notification(config, message):
         server.sendmail(login, receiver, message)
     
     return
-
-def read_colony(configfile):
-    colony = toml.load(configfile)
-    return colony
 
 def update_colony(edits, configfile):
     # read config
@@ -104,7 +154,7 @@ def create_BINtoAVI_Metadata(dir, fps=50):
     create or overwrite a metadata file specific for BINtoAVI
     '''
 
-    metadata  = os.path.join(dir, 'metadata.txt')
+    metadata  = os.path.join(dir, 'config.txt')
     doc = open(metadata,'w+')
     doc.write(f'''
 Filename={map_to_localpath(metadata)}
@@ -123,13 +173,12 @@ VideoPath=D:\ '''
     
     return metadata
 
-def video_conversion(dir):
+def file_scrapper(dir, ext):
     '''
-    scrap tmp files to pass to BINtoAVI as conversion job
+    scrap files to pass to BINtoAVI and cleanTMP
     '''
 
     # scrap directory for files
-    ext ='.tmp'
     tmpfiles = []
     for root, dirs, files in os.walk(dir):
         tmp = [os.path.join(root, file) for file in files if ext in file]
@@ -144,15 +193,13 @@ def video_conversion(dir):
 
     return string
 
-
 def create_BINtoAVI_Instructions(dir, framerate):
     '''
     create local instructions file on workerbee with pre-defined structure for BINtoAVI inputs
     '''
-    print('create_BINtoAVI_Instructions')
     instructions = os.path.join(dir,'instructions.txt')
     metadata = map_to_localpath(create_BINtoAVI_Metadata(dir, fps=framerate))
-    video_list = video_conversion(dir)
+    video_list = file_scrapper(dir, '.tmp')
 
     doc = open(instructions,'w+')
     doc.write(f'''{metadata}
@@ -162,22 +209,43 @@ def create_BINtoAVI_Instructions(dir, framerate):
 
     return instructions
 
-def create_BINtoAVI_Job(wd, app, workerbee, instructions):
+def create_cleanTMP_Instructions(dir, cleanup):
+    '''
+    This function creates a file listing tmp files to delete after BINtoAVI
+    '''
+    cleanTMP = os.path.join(dir,'cleanTMP.txt')
+    if cleanup:
+        tmp_list = file_scrapper(dir, '.tmp').split('+')
+        print('Cleaning after .tmp files: on')
+    else:
+        tmp_list = []
+        print('Cleaning after .tmp files: off')
+    doc = open(cleanTMP,'w+')
+    doc.write("\n".join(tmp_list))
+    doc.close()
+    return cleanTMP
+
+def create_BINtoAVI_Job(wd, app, workerbee, instructions, cleanTMP):
     '''
     create and save job instructions to send to workerbee
-    overwrite statuslog after job is finished
+    start BINtoAVI, remove raw files in cleanup, and overwrite statuslog after job is finished
     '''
-    print('create_BINtoAVI_Job')
     job = os.path.join(wd, (workerbee+'_BINtoAVI_job.bat').replace(os.sep, ''))
     logfile = os.path.join(os.path.dirname(instructions), 'statuslog.txt')
     myBat = open(job,'w+')
     myBat.write(f'''@echo off
-    :: report workerbee on task with status = 2
-    echo 2 > {map_to_localpath(logfile)}
-    {app} < {map_to_localpath(instructions)}
-    :: report workerbee ready for cleanup with status = 3
-    echo 3 > {map_to_localpath(logfile)}
-    ''')
+:: report busy workerbee
+echo 9 > {map_to_localpath(logfile)}
+:: start BINtoAVI with local instructions
+{app} < {map_to_localpath(instructions)}
+:: workerbee ready for cleanup
+echo Cleaning old .tmp files...
+for /f "delims=" %%f in ({map_to_localpath(cleanTMP)}) do (ECHO delete %%f & del "%%f") 
+echo ... Done!
+:: report workerbee ready for robocopy
+echo 2 > {map_to_localpath(logfile)}
+pause
+''')
     myBat.close()
 
     return job
@@ -186,102 +254,117 @@ def BINtoAVI(wd, workerbee, colony):
     '''
     This functions generates a BINtoAVI job for a given workerbee
     '''
-    print('BINtoAVI')
+    print(f'\nBzzz...\nRunning BINtoAVI on WorkerBee: {workerbee}')
+
     # read colony parameters
     app = colony[os.path.normpath(workerbee)]['app']
+    framerate = colony[os.path.normpath(workerbee)]['framerate']
+    cleanup = colony[os.path.normpath(workerbee)]['cleanup']
     disk = colony[os.path.normpath(workerbee)]['disk'] + '$'
     remote_dir = workerbee + r"\\" + disk
-    framerate = colony[os.path.normpath(workerbee)]['framerate']
+    
     # create BINtoAVI instructions
     instructions = create_BINtoAVI_Instructions(remote_dir, framerate)
+    
+    # create cleanup script
+    cleanTMP = create_cleanTMP_Instructions(remote_dir, cleanup)
+    # The system cannot find the file \\achira.ikn.psy.rub.de\\D$\cleanTMP.txt.
     # create BINtoAVI job
-    job = create_BINtoAVI_Job(wd, app, workerbee, instructions)
+    job = create_BINtoAVI_Job(wd, app, workerbee, instructions, cleanTMP)
 
     return job
-
-def create_BeeQueen_command(wd, workerbee, duty, job):
-    print('create_command')
-    if duty == "Robocopy":
-        command =  os.path.join(wd, (workerbee+'_'+duty+'_command.bat').replace(os.sep, ''))
-        myBat = open(command,'w+')
-        myBat.write(f'{job}')
-        myBat.close()
-    else:
-        command =  os.path.join(wd, (workerbee+'_'+duty+'_command.bat').replace(os.sep, ''))
-        myBat = open(command,'w+')
-        myBat.write(f'psexec {workerbee} -c {job}')
-        myBat.close()
-
-    return command
-
-def check_client_status(workerbee, colony):
-    '''
-    TODO Status logging required to avoid conflicting parallel jobs
-    1: 
-    2: 
-    3: ready for robocopy
-    4: ready for video compression
-    5: ready to import into project
-    '''
-    # read colony parameters
-    disk = colony[os.path.normpath(workerbee)]['disk'] + '$'
-    dir = workerbee + r"\\" + disk
-    status = colony[os.path.normpath(workerbee)]['status']
-    # check status on local logfile
-    statuslog = open(os.path.join(dir, 'statuslog.txt'), 'r')
-    for line in statuslog.readlines():
-        for i in line:
-            if i.isdigit() == True:
-                status_log = i
-    # update status on colony
-    if status == status_log:
-        pass
-    else:
-        status = status_log
-        # TODO write to colony
-    
-    return int(status)
 
 def Robocopy(wd, workerbee, colony):
     '''
     This function creates a robocopy job to send to the workerbee in question. 
-    ERROR: Moving files from the parent directory causes trouble with permissions, instead copy all
-    data in a DataDump folder and then move everything inside.
-    ERROR: trying to turn this around and use yangmei to pull instead of push shows same access denied issue
-    Trying again original job with account info
-    Alternative 1: run local script in D:/
-    Alternative 2: run robocopy job over breadnut, this works now for calamondin, achira broken since update...
+    
+    ERROR 5 (0x00000005) Creating Destination Directory \\yangmei.ikn.psy.rub.de\E\ForagingPlatformsArena_local\DataDump\
+    Access is denied.
+    Alternative 1: running same command by doubleclick -- same error!
+    Alternative 2: create the file locally in workerbee and execute it via bat job TODO 
+    Alternative 3: run robocopy job over breadnut, this works now for calamondin, achira broken since update...
     '''
+    print(f'\nBzzz...\nRunning Robocopy on WorkerBee: {workerbee}')
 
     #source = colony[os.path.normpath(workerbee)]['disk'] + r':'
     source = colony[os.path.normpath(workerbee)]['source']
     destination = colony[os.path.normpath(workerbee)]['destination']
     logfile = os.path.join(source, 'statuslog.txt')
-
     job = os.path.join(wd, (workerbee+'_robocopy_job.bat').replace(os.sep, ''))
     myBat = open(job,'w+')
     myBat.write(f'''@ echo off
-:: set source and destination variables
-set SOURCE={source}
-set DESTINATION={destination}
+:: report workerbee busy
+echo 9 > {map_to_localpath(logfile)}
 :: start robocopy transfer
-::robocopy %SOURCE% %DESTINATION% /MOVE /MT:100 /V /NODCOPY /A-:RASHCNET /XD "{source}\$RECYCLE.BIN" /XD "{source}\System Volume Information" /XF "metadata*" /XF "statuslog*" /XF "*.exe" /XF "*.bat" /XF "*.tmp" 
-robocopy %SOURCE% %DESTINATION% /MOVE /S /E /R:3 /W:2 /MT:100 /TEE /ETA /V /A-:SH /XD "%SOURCE%\$RECYCLE.BIN" /XD "%SOURCE%\System Volume Information" /XF "metadata*" /XF "statuslog*" /XF "*.exe" /XF "*.bat" /XF "*.tmp"
-:: report workerbee empty with status = 4
-echo 4 > {logfile}
+robocopy {source} {destination} /MOVE /S /E /TEE /ETA /V /A-:SH /XD "{source}\$RECYCLE.BIN" /XD "{source}\System Volume Information" /XF "config*" /XF "statuslog*" /XF "*.exe" /XF "*.bat" /XF "*.tmp"
+:: report workerbee done with robocopy
+echo 0 > {map_to_localpath(logfile)}
+pause
 ''')
     myBat.close()
     return job
 
-def SortVideos():
-    # TODO sort videos by behavior, calibration, reference etc
-    return
+def VideoCompression(wd, workerbee, colony):
+    '''
+    This function prepares and runs a video compression script on designated workerbees
+    TODO: starting python remote does not work, access denied, but change app to an executer
+    batch file and see if we can call this from within a psexec job
+    TODO: compile the python script for higher portability
+    '''
 
-def VideoCompression(destination, workerbee, duty, colony):
-    # TODO send python script to workerbee and run locally
-    return
+    print(f'\nBzzz...\nRunning VideoCompression on WorkerBee: {workerbee}')
+    
+    # get app path and other parameters
+    app = colony[os.path.normpath(workerbee)]['app']
+    dir = workerbee + r"\\" + os.path.dirname(app)[0]
+    logfile = os.path.join(dir, 'statuslog.txt')
+    sourcedir = colony[os.path.normpath(workerbee)]['sourcedir']
+    outputdir = colony[os.path.normpath(workerbee)]['outputdir']
+    projectname = colony[os.path.normpath(workerbee)]['projectname']
+    extension = colony[os.path.normpath(workerbee)]['extension']
+    crf = colony[os.path.normpath(workerbee)]['crf']
+    cam_assignement = colony[os.path.normpath(workerbee)]['cam_assignement']
+
+    # prepare config file in same directory as the app
+    configpath  = os.path.join(dir, 'config.yaml')
+    doc = open(configpath,'w+')
+    doc.write(f'''# video compression paramenters
+sourcedir: '{sourcedir}'
+outputdir: '{outputdir}'
+projectname: '{projectname}'
+extension: '{extension}'
+crf: '{crf}'
+cam_assignement: {cam_assignement}
+''')
+    doc.close()
+
+    # prepare video compression job
+    job = os.path.join(wd, (workerbee+'_videocompression_job.bat').replace(os.sep, ''))
+    myBat = open(job,'w+')
+    myBat.write(f'''@ echo off
+:: report workerbee busy
+echo 9 > {map_to_localpath(logfile)}
+:: start video compression
+call {app}
+:: report workerbee done and ready
+echo 3 > {map_to_localpath(logfile)}
+pause
+''')
+    myBat.close()
+
+    return job
 
 def CleanUncompressed():
-    # check compression worked
+    # check compression videos
+    # match with snippets
     # remove uncompressed files
     return
+
+def create_BeeQueen_command(wd, workerbee, job):
+    
+    command =  os.path.join(wd, (workerbee+'_command.bat').replace(os.sep, ''))
+    myBat = open(command,'w+')
+    myBat.write(f'psexec {workerbee} -c {job}')
+    myBat.close()
+
+    return command
