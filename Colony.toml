@@ -1,9 +1,11 @@
 # client network address
 BeeQueen =      "\\\\breadnut.ikn.psy.rub.de"
 WorkerBees = [  "\\\\achira.ikn.psy.rub.de", 
-                "\\\\calamondin.ikn.psy.rub.de", 
-                "\\\\yangmei.ikn.psy.rub.de", 
-                #"\\\\mango.ikn.psy.rub.de",
+                "\\\\calamondin.ikn.psy.rub.de",
+                "\\\\dragonfruit.ikn.psy.rub.de",
+                "\\\\jackfruit.ikn.psy.rub.de", 
+                "\\\\mango.ikn.psy.rub.de",
+                "\\\\pinocchio.ikn.psy.rub.de",
                 ]
 
 # status mapping
@@ -18,13 +20,13 @@ WorkerBees = [  "\\\\achira.ikn.psy.rub.de",
 # duty assignements
 ["\achira.ikn.psy.rub.de"]
 name = "achira"
-status = 0 
+status = 0
 app = "D:/BINtoAVI.exe"
 framerate = 50
 cleanup = true
 disk = "D"
 source = 'D:'
-destination ='''\\yangmei.ikn.psy.rub.de\E\ForagingPlatformsArena_local\DataDump'''
+destination ='''\\Mango.ikn.psy.rub.de\E\HexagonalArena_local\DataDump'''
 
 ["\calamondin.ikn.psy.rub.de"]
 name = "calamondin"
@@ -34,23 +36,48 @@ framerate = 50
 cleanup = true
 disk = "D"
 source = 'D:'
-destination ='''\\yangmei.ikn.psy.rub.de\E\ForagingPlatformsArena_local\DataDump'''
+destination ='''\\Mango.ikn.psy.rub.de\E\HexagonalArena_local\DataDump'''
 
-["\yangmei.ikn.psy.rub.de"]
-name = "yangmei"
+["\dragonfruit.ikn.psy.rub.de"]
+name = "dragonfruit"
 status = 0
-app = "E:/videobatchcompressor.exe"
+app = "D:/BINtoAVI.exe"
+framerate = 25
+cleanup = true
+disk = "D"
+source = 'D:'
+destination ='''\\Pinocchio.ikn.psy.rub.de\E\RoboticArm_local\DataDump'''
+
+["\jackfruit.ikn.psy.rub.de"]
+name = "jackfruit"
+status = 0
+app = "D:/BINtoAVI.exe"
+framerate = 25
+cleanup = true
+disk = "D"
+source = 'D:'
+destination ='''\\Pinocchio.ikn.psy.rub.de\E\RoboticArm_local\DataDump'''
+
+["\pinocchio.ikn.psy.rub.de"]
+name = "pinocchio"
+status = 0
+app = "E:/VideoBatchCompressor.exe"
 disk = "E"
-sourcedir = "E:/ForagingPlatformsArena_local/DataDump"
-outputdir = "E:/ForagingPlatformsArena_local/Behavior"
-projectname = "ForagingPlatforms"
+sourcedir = "E:/RoboticArm_local/DataDump"
+outputdir = "D:/RoboticArm_local/Behavior"
+projectname = "RoboticArm"
 extension = ".avi"
 crf = 12
-cam_assignement = { '20323040' = 'camA', '20323042' = 'camB', '20323043' = 'camC', '20323044' = 'camD', '20323049' = 'camE', '20323052' = 'camF'}
+cam_assignement = {'21243910' = 'camA', '21268996' = 'camB', '21269003' = 'camC', '21268994' = 'camD', '21268995' = 'camE', '21268997' = 'camF'}
 
 ["\mango.ikn.psy.rub.de"]
 name = "mango"
 status = 0
-duty = [""]
-app = ""
-disk = ""
+app = "E:/VideoBatchCompressor.exe"
+disk = "E"
+sourcedir = "E:/HexagonalArena_local/DataDump"
+outputdir = "D:/HexagonalArena_local/Behavior"
+projectname = "HexagonalArena"
+extension = ".avi"
+crf = 12
+cam_assignement = {'20323040' = 'camA', '20323042' = 'camB', '20323043' = 'camC', '20323044' = 'camD', '20323049' = 'camE', '20323052' = 'camF'}

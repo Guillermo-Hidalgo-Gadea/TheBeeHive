@@ -32,3 +32,12 @@ Which calls instructions such as: list of files to compress, convert etc.
 #### Pipeline Configuration
 
 see notes, How to deal with hardcoded parameters? Pipeline and duties should be pre-defined
+
+### Open ToDos
+- proper function documentation
+- remove parameter redundancy and methodological divergence
+- add override_status function
+- check current status pipeline for wait/go after multiple robocopy
+- cehck existing conversion files
+- remove snippets after compression
+- consider running Videocompression over bat instead of compiled python

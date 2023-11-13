@@ -27,12 +27,17 @@ def check_client_status(workerbee, colony):
     disk = colony[os.path.normpath(workerbee)]['disk'] + '$'
     dir = workerbee + r"\\" + disk
     status = colony[os.path.normpath(workerbee)]['status']
+
     # check status on local logfile
-    statuslog = open(os.path.join(dir, 'statuslog.txt'), 'r')
-    for line in statuslog.readlines():
-        for i in line:
-            if i.isdigit() == True:
-                status_log = i
+    try: 
+        statuslog = open(os.path.join(dir, 'statuslog.txt'), 'r')
+        for line in statuslog.readlines():
+            for i in line:
+                if i.isdigit() == True:
+                    status_log = i
+    except:
+        print('Could not read workerbee local status')
+
     # update status on colony
     if status == status_log:
         pass
@@ -243,8 +248,7 @@ echo Cleaning old .tmp files...
 for /f "delims=" %%f in ({map_to_localpath(cleanTMP)}) do (ECHO delete %%f & del "%%f") 
 echo ... Done!
 :: report workerbee ready for robocopy
-echo 2 > {map_to_localpath(logfile)}
-pause
+echo 0 > {map_to_localpath(logfile)}
 ''')
     myBat.close()
 
@@ -283,40 +287,64 @@ def Robocopy(wd, workerbee, colony):
     Alternative 1: running same command by doubleclick -- same error!
     Alternative 2: create the file locally in workerbee and execute it via bat job TODO 
     Alternative 3: run robocopy job over breadnut, this works now for calamondin, achira broken since update...
+    Alternative 4: remove TEE
     '''
     print(f'\nBzzz...\nRunning Robocopy on WorkerBee: {workerbee}')
 
-    #source = colony[os.path.normpath(workerbee)]['disk'] + r':'
+    # get workerbee parameters
+    disk = colony[os.path.normpath(workerbee)]['disk'] + '$'
+    remote_dir = workerbee + r"\\" + disk
     source = colony[os.path.normpath(workerbee)]['source']
     destination = colony[os.path.normpath(workerbee)]['destination']
-    logfile = os.path.join(source, 'statuslog.txt')
-    job = os.path.join(wd, (workerbee+'_robocopy_job.bat').replace(os.sep, ''))
-    myBat = open(job,'w+')
-    myBat.write(f'''@ echo off
+    logfile = os.path.join(source, f'\statuslog.txt')
+
+    # patch TODO CAUTION, SECURITY BREACH
+    secretpath = r"C:\Users\hidalggc\sciebo\secret_patch.toml"
+    secret = toml.load(secretpath)
+    psw = secret['password']
+    usr = secret['user']
+    # TODO run NET USE directly, not from BAT to leave no trace of alphanumeric password
+
+    # prepare robocopy
+    robocopy = os.path.join(remote_dir,'robocopy.bat')
+    myBat = open(robocopy,'w+')
+    myBat.write(f'''@echo OFF
+
 :: report workerbee busy
-echo 9 > {map_to_localpath(logfile)}
-:: start robocopy transfer
-robocopy {source} {destination} /MOVE /S /E /TEE /ETA /V /A-:SH /XD "{source}\$RECYCLE.BIN" /XD "{source}\System Volume Information" /XF "config*" /XF "statuslog*" /XF "*.exe" /XF "*.bat" /XF "*.tmp"
+echo 9 > {logfile}
+
+:: map network destination
+NET USE O: "{destination}" {psw} /user:{usr}
+
+:: start robocopy transfer not /A-:RASHCNET /ZB
+robocopy {source} O: /MOVE /256 /S /E /MT:8 /V /A-:SH /R:5 /W:5 /XD "{source}\$RECYCLE.BIN" /XD "{source}\System Volume Information" /XF "config*" /XF "statuslog*" /XF "*.exe" /XF "*.bat" /XF "*.tmp"
+
+:: delete network mapping
+NET USE /delete O:
+
 :: report workerbee done with robocopy
-echo 0 > {map_to_localpath(logfile)}
-pause
+echo 0 > {logfile}
 ''')
     myBat.close()
+
+    # prepare job
+    job = os.path.join(wd, (workerbee+'_robocopy_job.bat').replace(os.sep, ''))
+    myBat = open(job,'w+')
+    myBat.write(f'{os.path.join(source,"/robocopy.bat")}')
+    myBat.close()
+
     return job
 
 def VideoCompression(wd, workerbee, colony):
     '''
     This function prepares and runs a video compression script on designated workerbees
-    TODO: starting python remote does not work, access denied, but change app to an executer
-    batch file and see if we can call this from within a psexec job
-    TODO: compile the python script for higher portability
     '''
 
     print(f'\nBzzz...\nRunning VideoCompression on WorkerBee: {workerbee}')
     
     # get app path and other parameters
     app = colony[os.path.normpath(workerbee)]['app']
-    dir = workerbee + r"\\" + os.path.dirname(app)[0]
+    dir = workerbee + r"\\" + os.path.dirname(app)[0] + '$'
     logfile = os.path.join(dir, 'statuslog.txt')
     sourcedir = colony[os.path.normpath(workerbee)]['sourcedir']
     outputdir = colony[os.path.normpath(workerbee)]['outputdir']
@@ -347,8 +375,8 @@ echo 9 > {map_to_localpath(logfile)}
 :: start video compression
 call {app}
 :: report workerbee done and ready
-echo 3 > {map_to_localpath(logfile)}
-pause
+echo 0 > {map_to_localpath(logfile)}
+::pause
 ''')
     myBat.close()
 
@@ -361,10 +389,19 @@ def CleanUncompressed():
     return
 
 def create_BeeQueen_command(wd, workerbee, job):
-    
+    '''
+    This function transforms the job previously created into a PsExec command
+    see docs: https://learn.microsoft.com/en-us/sysinternals/downloads/psexec
+    '''
     command =  os.path.join(wd, (workerbee+'_command.bat').replace(os.sep, ''))
     myBat = open(command,'w+')
-    myBat.write(f'psexec {workerbee} -c {job}')
+    
+    if 'robocopy' in job:
+        cmd = open(job, "r").read()
+        myBat.write(f'psexec -h {workerbee} {cmd}')
+    else:
+        myBat.write(f'psexec {workerbee} -c -f {job}')
+
     myBat.close()
 
     return command

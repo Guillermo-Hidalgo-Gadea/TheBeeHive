@@ -25,13 +25,14 @@ def main():
 
     # start the BeeHive
     intro(beequeen, workerbees)
+    emailflag = False
 
     # loop over workerbees and assign jobs
     for workerbee in workerbees:
+        print(workerbee)
         try:
             name = colony[os.path.normpath(workerbee)]['name']
             status = check_client_status(workerbee, colony)
-            print(f'Workerbee {name} detected with status {status}')
 
             ## prepare the upcoming jobs
             exec(colony['Duties'][status])
@@ -43,16 +44,21 @@ def main():
                 os.startfile(command)
                 print(f'Command executed: {command}')
                 command_list.append(f"- {command}")
+                emailflag=True
             else:
                 print('job was NONE')
                 command_list.append(f"- {workerbee} in idle")
 
         except:
             command_list.append(f'- Error accessing {workerbee}.')
+            emailflag = False
 
     # send email notification
-    config = os.path.join(os.path.dirname(os.path.realpath(__file__)),'email.toml')
-    send_email_notification(config, command_list, timestamp)
+    if emailflag:
+        config = os.path.join(os.path.dirname(os.path.realpath(__file__)),'email.toml')
+        send_email_notification(config, command_list, timestamp)
+    else:
+        pass
     
     ## report progress
     end(beequeen, workerbees)
