@@ -1,1 +1,0 @@
-psexec \\dragonfruit.ikn.psy.rub.de "F:\RECtoBIN.exe"
